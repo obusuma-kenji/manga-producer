@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漫画制作プロデューサー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 担当編集の机。落ち着いて実務的、でも漫画の現場らしい手触り。
+   IDEA: 原稿用紙と編集者の赤ペン。作業台そのものが紙面になる。
+   PICTURE: 左に編集者との打ち合わせ（チャット）、右に原稿用紙の作業台（設定・人物・ネーム・台帳）。
+   COLOUR and TYPE: 紙の白・墨・赤ペンの朱、薄い水色の原稿用紙罫。Dela Gothic One の見出し、Zen Kaku Gothic New の本文。
+   LAYOUT: 2カラム（900px以上）、狭い画面はタブで「打ち合わせ」と各台帳を切替。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#151413);--paper:light-dark(#fffdf8,#1e1c1a);--ink:light-dark(#171615,#efebe3);
+--sub:light-dark(#625d55,#a7a197);--line:light-dark(#d9d3c7,#38342f);--rule:light-dark(#9cc7e4,#2c4a5e);
+--red:light-dark(#d2271d,#ff6a5c);--redbg:light-dark(#fde9e6,#3a1d1a);--ok:light-dark(#1f6f45,#6fd39c);--okbg:light-dark(#e3f3ea,#17301f);
+--warn:light-dark(#8a5a00,#f2c063);--warnbg:light-dark(#fbf0d6,#33290f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.15;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:6px 14px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);font-weight:700}
+button:hover{background:var(--bg)}button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--ink);color:var(--paper)}button.pri:hover{opacity:.88}
+button.red{border-color:var(--red);color:var(--red)}button.ghost{border-color:transparent;background:none;color:var(--sub)}
+button.sm{min-height:34px;padding:3px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{resize:vertical;min-height:44px}
+label.f{display:block;font-size:13px;color:var(--sub);font-weight:700}
+label.f>input,label.f>select,label.f>textarea{margin-top:3px;font-weight:400;color:var(--ink)}
+header{background:var(--ink);color:var(--paper);padding:12px max(3vw,14px);display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+background-image:radial-gradient(circle,light-dark(#ffffff22,#00000033) 1.2px,transparent 1.4px);background-size:7px 7px}
+header h1{font-size:clamp(20px,3vw,28px);letter-spacing:.02em}
+header h1 b{color:var(--red);font-weight:400}
+header .proj{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header select{background:var(--paper);color:var(--ink);width:auto;max-width:260px;min-height:40px}
+header button{border-color:var(--paper);background:transparent;color:var(--paper)}
+header button:hover{background:#ffffff1a}
+.sync{font-size:13px;opacity:.8}
+nav.tabs{display:flex;gap:4px;padding:10px max(3vw,14px) 0;overflow-x:auto;border-bottom:2px solid var(--ink)}
+nav.tabs button{border:2px solid var(--ink);border-bottom:none;border-radius:10px 10px 0 0;background:var(--bg);white-space:nowrap;flex:none}
+nav.tabs button[aria-selected=true]{background:var(--paper);color:var(--red);position:relative;top:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:1000px){main{grid-template-columns:minmax(360px,0.9fr) minmax(0,1.3fr)}nav.tabs .chat-tab{display:none}#chat{display:flex!important;border-right:2px solid var(--ink);height:calc(100vh - 118px);position:sticky;top:0}}
+#chat{display:none;flex-direction:column;background:var(--paper);min-height:70vh}
+#chat.show{display:flex}
+.log{flex:1;overflow-y:auto;padding:18px max(2vw,14px)}
+.msg{margin:0 0 14px;max-width:94%}
+.msg .who{font-size:12px;color:var(--sub);font-weight:700;margin-bottom:2px}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 14px;border:1.5px solid var(--ink);border-radius:16px;background:var(--paper)}
+.msg.user{margin-left:auto}.msg.user .body{background:var(--bg);border-radius:16px 16px 4px 16px}
+.msg.assistant .body{border-radius:16px 16px 16px 4px}
+.msg .acts{font-size:12.5px;color:var(--ok);margin-top:4px}
+.msg.err .body{border-color:var(--red);color:var(--red)}
+.empty{color:var(--sub);text-align:center;padding:24px 10px}
+.empty h2{font-size:24px;color:var(--ink);margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+.chips button{font-weight:500;font-size:14px;border-radius:20px;min-height:36px;border-color:var(--line);text-align:start}
+.composer{border-top:2px solid var(--ink);padding:10px max(2vw,14px) 14px;background:var(--paper)}
+.composer textarea{min-height:76px}
+.crow{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.crow .sp{flex:1}
+.att{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.att span{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:2px 4px 2px 10px;display:inline-flex;align-items:center;gap:4px}
+.att span button{min-height:26px;padding:0 6px;border:none;background:none}
+.note{font-size:13px;color:var(--sub)}
+#work{padding:0}
+.sheet{display:none;background:var(--paper);min-height:70vh;padding:clamp(18px,3vw,36px) max(3vw,16px) 60px;
+background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);background-size:100% 100%,100% 100%;background-position:0 0;}
+.sheet.show{display:block}
+.sheet{background-image:none;box-shadow:inset 0 0 0 10px var(--paper),inset 0 0 0 11px var(--rule)}
+.sheet h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.sheet .lead{color:var(--sub);margin:0 0 20px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.grid .wide{grid-column:1/-1}
+.card{border:1.5px solid var(--ink);border-radius:12px;padding:14px;margin-bottom:16px;background:var(--paper)}
+.card .hd{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.card .hd h3{font-size:19px;flex:1}
+.tag{font-size:12px;font-weight:700;border-radius:12px;padding:2px 9px;white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.ng{background:var(--redbg);color:var(--red)}.tag.wait{background:var(--warnbg);color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12.5px;color:var(--sub);text-align:start;padding:6px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
+td input,td textarea,td select{padding:5px 7px;font-size:15px}
+td.n{width:36px;text-align:center;color:var(--sub);font-weight:700;padding-top:10px}
+.scroll{overflow-x:auto}
+.addrow{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--sub);white-space:nowrap}
+.chk input{width:20px;height:20px}
+.checks{list-style:none;padding:0;margin:14px 0}
+.checks li{padding:8px 12px;border-left:4px solid var(--ok);background:var(--okbg);margin-bottom:6px;border-radius:0 8px 8px 0}
+.checks li.ng{border-color:var(--red);background:var(--redbg)}.checks li.wait{border-color:var(--warn);background:var(--warnbg)}
+pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font:15px/1.7 "Zen Kaku Gothic New",sans-serif;max-height:60vh;overflow-y:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.toast.on{opacity:1}
+dialog{border:2px solid var(--ink);border-radius:14px;background:var(--paper);color:var(--ink);max-width:min(460px,92vw);padding:22px}
+dialog::backdrop{background:#0008}
+.dots{display:inline-block}.dots::after{content:"…";animation:d 1.2s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"・"}50%{content:"・・"}75%{content:"・・・"}}
+@media(prefers-reduced-motion:reduce){.dots::after{animation:none;content:"…"}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;font-size:12px;color:var(--sub);padding-top:6px}.stack td:empty{display:none}
+header .proj{margin-left:0;width:100%}.sync{width:100%}header select{flex:1;max-width:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>漫画制作<b>プロデューサー</b></h1>
+  <div class="proj">
+    <select id="projSel" aria-label="作品を選ぶ"></select>
+    <button id="newProj" class="sm">＋ 新しい作品</button>
+    <button id="delProj" class="sm">削除</button>
+    <span class="sync" id="sync">この端末に保存</span>
+  </div>
+</header>
+<nav class="tabs" role="tablist" id="tabs">
+  <button class="chat-tab" data-t="chat">打ち合わせ</button>
+  <button data-t="settings">作品設定</button>
+  <button data-t="chars">人物・画風</button>
+  <button data-t="facts">変更禁止事実</button>
+  <button data-t="name">ネーム</button>
+  <button data-t="draw">作画指示</button>
+  <button data-t="ledger">ページ台帳</button>
+  <button data-t="memo">引き継ぎ</button>
+</nav>
+<main>
+  <section id="chat" aria-label="編集者との打ち合わせ">
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <textarea id="inp" placeholder="描きたい題材、原稿、ネーム、修正の依頼などを書いてください（Ctrl+Enterで送信）"></textarea>
+      <div class="att" id="att"></div>
+      <div class="crow">
+        <label class="note" style="cursor:pointer"><button type="button" class="sm" id="attBtn">資料を添付</button></label>
+        <input type="file" id="file" multiple hidden accept=".txt,.md,.csv,image/png,image/jpeg,image/webp,image/gif">
+        <span class="sp"></span>
+        <button class="sm red" id="stop" hidden>止める</button>
+        <button class="pri" id="send">送る</button>
+      </div>
+      <div class="note" id="aiNote">AI編集者はClaudeが担当します（ご自身のClaude利用枠を使います）。</div>
+    </div>
+  </section>
+  <section id="work">
+    <div class="sheet" id="s-settings"></div>
+    <div class="sheet" id="s-chars"></div>
+    <div class="sheet" id="s-facts"></div>
+    <div class="sheet" id="s-name"></div>
+    <div class="sheet" id="s-draw"></div>
+    <div class="sheet" id="s-ledger"></div>
+    <div class="sheet" id="s-memo"></div>
+  </section>
+</main>
+<dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div class="bar" style="justify-content:flex-end"><button id="dlgNo">やめる</button><button class="pri red" id="dlgYes" style="background:var(--red);border-color:var(--red)">削除する</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const now=()=>Date.now();
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)};
+
+/* ---------- 定義 ---------- */
+const SET_FIELDS=[
+ ['title','作品名（仮題なら「仮」）'],['abbr','作品略称（ファイル名用）'],
+ ['genre','種類',['創作漫画','実話・自分史','解説・広報漫画','その他']],
+ ['purpose','目的'],['reader','読者'],['takeaway','読後に残したいこと','wide'],
+ ['style','作風・画風'],['aspect','画面の縦横',['縦長（B5・A5相当）','縦長（スマホ縦読み）','横長','正方形','未定']],
+ ['direction','開き方向・読む順',['右綴じ（右→左）','左綴じ（左→右）','縦スクロール','未定']],
+ ['writing','文字の向き',['縦書き','横書き','未定']],['color','色',['白黒','カラー','一部カラー','未定']],
+ ['totalPages','本文の総ページ数'],['range','今回の作画範囲（例 P01〜P03）'],['covers','表紙枚数'],
+ ['scope','創作してよい範囲・確認の要否','wide'],['notes','その他の方針（仮案は「仮」と明記）','wide']];
+const CHAR_FIELDS=[['name','名前'],['role','役割'],['age','年齢帯'],['face','顔の輪郭'],['eyes','目と眉'],['hair','髪型'],['body','体格'],['outfit','服装・色'],['items','持ち物'],['marks','見分ける特徴'],['ref','参照画像名'],['change','衣装が変わる場面']];
+const PANEL_FIELDS=[['shot','構図'],['place','場所'],['who','登場人物'],['action','動作・表情'],['speaker','話者'],['line','確定セリフ'],['sfx','ナレーション・効果音'],['basis','事実の根拠']];
+const STATUS=['候補','修正待ち','採用'];
+const QUICK=['この原稿を漫画にします。まず最後までの流れとページ配分を考えてください。','このネームでP01だけ試作する作画指示を作ってください。','P03の第2コマのセリフだけを直し、他は維持してください。','P01〜P05を採用します。台帳と、次から再開できるメモを整えてください。','表紙と本文を確認用PDFにまとめる前に、ページ抜けや別作品の混入がないか確認してください。'];
+
+const blank=()=>({id:uid(),updated:now(),
+ settings:Object.fromEntries(SET_FIELDS.map(f=>[f[0],f[2]&&Array.isArray(f[2])?f[2][f[2].length-1]==='未定'?'未定':f[2][0]:''])),
+ chars:[],facts:[],pages:[],ledger:[],memo:{decided:'',hold:'',next:'',refs:''},chat:[],log:[]});
+
+/* ---------- 保存 ---------- */
+const LS='mangaProducer.v1';
+let store={cur:null,projects:{}};
+try{const r=JSON.parse(localStorage.getItem(LS)||'null');if(r&&r.projects)store=r}catch(e){}
+if(!store.cur||!store.projects[store.cur]){const p=blank();store.projects[p.id]=p;store.cur=p.id}
+const P=()=>store.projects[store.cur];
+let db=null,me=null,saveT=null,dirty=new Set();
+const fit=p=>{const c={...p,chat:p.chat.slice(-60),log:(p.log||[]).slice(-80)};const B=x=>new TextEncoder().encode(x).length;let s=JSON.stringify(c);while(B(s)>230000&&c.chat.length>2){c.chat=c.chat.slice(4);s=JSON.stringify(c)}return s};
+function persist(){try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}}
+function touch(){const p=P();p.updated=now();dirty.add(p.id);persist();clearTimeout(saveT);saveT=setTimeout(flush,1500)}
+let writing=false;
+async function flush(){if(!db||!me||writing)return;writing=true;$('#sync').textContent='保存中…';
+ try{for(const id of [...dirty]){dirty.delete(id);const p=store.projects[id];if(!p)continue;
+   await db.collection('data/users/'+me).doc(id).set({json:fit(p),updated:p.updated,title:p.settings.title||''})}
+  $('#sync').textContent='アカウントに保存済み'}
+ catch(e){$('#sync').textContent=e?.code==='quota_exceeded'?'保存容量が上限です':'この端末にのみ保存';}
+ writing=false;if(dirty.size)flush()}
+
+/* ---------- 作品切替 ---------- */
+function renderProj(){$('#projSel').innerHTML=Object.values(store.projects).sort((a,b)=>b.updated-a.updated).map(p=>`<option value="${esc(p.id)}"${p.id===store.cur?' selected':''}>${esc(p.settings.title||'無題の作品')}</option>`).join('')}
+$('#projSel').onchange=e=>{store.cur=e.target.value;persist();renderAll()};
+$('#newProj').onclick=()=>{const p=blank();store.projects[p.id]=p;store.cur=p.id;touch();renderAll();setTab(window.innerWidth<1000?'chat':'settings');toast('新しい作品を作りました')};
+$('#delProj').onclick=()=>{const d=$('#dlg');$('#dlgMsg').textContent=`「${P().settings.title||'無題の作品'}」を削除します。元に戻せません。必要なら先に「引き継ぎ」から書き出してください。`;d.showModal()};
+$('#dlgNo').onclick=()=>$('#dlg').close();
+$('#dlgYes').onclick=async()=>{$('#dlg').close();const id=store.cur;delete store.projects[id];dirty.delete(id);
+ if(!Object.keys(store.projects).length){const p=blank();store.projects[p.id]=p}
+ store.cur=Object.values(store.projects).sort((a,b)=>b.updated-a.updated)[0].id;persist();renderAll();
+ if(db&&me){try{await db.collection('data/users/'+me).doc(id).delete()}catch(e){}}toast('削除しました')};
+
+/* ---------- タブ ---------- */
+let tab='settings';
+function setTab(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+ $('#chat').classList.toggle('show',t==='chat');document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('show',s.id==='s-'+t));
+ $('#work').style.display=t==='chat'&&window.innerWidth<1000?'none':'';if(t!=='chat')renderSheet(t)}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+
+/* ---------- 入力バインド ---------- */
+function setPath(o,path,v){const k=path.split('.');let c=o;for(let i=0;i<k.length-1;i++)c=c[k[i]];c[k.at(-1)]=v}
+document.addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;setPath(P(),k,e.target.type==='checkbox'?e.target.checked:e.target.value);touch();
+ if(k==='settings.title')renderProj();if(tab==='ledger'&&/^ledger|settings/.test(k))renderChecks()});
+document.addEventListener('change',e=>{const k=e.target.dataset?.k;if(k&&(e.target.type==='checkbox'||e.target.tagName==='SELECT')&&tab==='name')renderSheet('name')});
+const fld=(k,label,v,opt,cls='')=>`<label class="f ${cls}">${esc(label)}${Array.isArray(opt)?`<select data-k="${k}">${opt.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:cls==='wide'||opt==='ta'?`<textarea data-k="${k}" rows="2">${esc(v)}</textarea>`:`<input data-k="${k}" value="${esc(v)}">`}</label>`;
+const cell=(k,v,ta)=>ta?`<td><textarea data-k="${k}" rows="1">${esc(v)}</textarea></td>`:`<td><input data-k="${k}" value="${esc(v)}"></td>`;
+
+/* ---------- 各シート ---------- */
+const sheets={
+settings(p){return `<h2>作品設計</h2><p class="lead">目的・読者・体裁は、判断が必要になった時点で決めれば十分です。本文の総ページ数、今回の作画範囲、表紙枚数は別々に持ちます。</p>
+ <div class="grid">${SET_FIELDS.map(f=>fld('settings.'+f[0],f[1],p.settings[f[0]],f[2],f[2]==='wide'||f[3]==='wide'?'wide':'')).join('')}</div>`},
+chars(p){return `<h2>人物・画風の基準</h2><p class="lead">毎回この記録と基準画像を見比べて作画します。一致は保証できないため、生成のたびに顔・服装・持ち物を目視確認してください。</p>
+ ${p.chars.map((c,i)=>`<div class="card"><div class="hd"><h3>${esc(c.name||'名前未定')}</h3><button class="sm ghost" data-del="chars.${i}">削除</button></div>
+ <div class="grid">${CHAR_FIELDS.map(f=>fld(`chars.${i}.${f[0]}`,f[1],c[f[0]])).join('')}</div></div>`).join('')||'<p class="note">まだ人物がいません。打ち合わせで決まると自動で記録されます。</p>'}
+ <div class="addrow"><button data-add="chars">＋ 人物を追加</button></div>
+ <div class="card" style="margin-top:20px"><div class="hd"><h3>背景・時刻・左右・画風の固定事項</h3></div>${fld('settings.fixed','',p.settings.fixed||'','ta')}</div>`},
+facts(p){return `<h2>変更禁止事実表</h2><p class="lead">解説・広報・実話の漫画で、固有名詞・金額・日付・条件・出典などを原文どおりに守るための表です。原文にない条件・実績・成果保証は足しません。</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>項目</th><th>確定した内容（原文どおり）</th><th>出典・根拠</th><th></th></tr></thead><tbody>
+ ${p.facts.map((f,i)=>`<tr><td class="n">${i+1}</td>${cell(`facts.${i}.item`,f.item)}${cell(`facts.${i}.value`,f.value,1)}${cell(`facts.${i}.source`,f.source)}<td><button class="sm ghost" data-del="facts.${i}">削除</button></td></tr>`).join('')}
+ </tbody></table></div>${p.facts.length?'':'<p class="note">該当する事実はまだありません。</p>'}<div class="addrow"><button data-add="facts">＋ 行を追加</button></div>`},
+name(p){const ps=[...p.pages].map((g,i)=>[g,i]).sort((a,b)=>pn(a[0].no)-pn(b[0].no));
+ return `<h2>ネーム</h2><p class="lead">ページごとに場面の目的、コマの読み順、構図、話者と確定セリフを記します。無言のコマは明記します。未承認のネームから全ページの作画へは進みません。</p>
+ ${ps.map(([g,i])=>`<div class="card"><div class="hd"><h3>P${esc(pad(g.no))}</h3>
+  <span class="tag ${g.approved?'ok':'wait'}">${g.approved?'承認済み':'未承認'}</span>
+  <label class="chk"><input type="checkbox" data-k="pages.${i}.approved"${g.approved?' checked':''}>承認</label>
+  <button class="sm ghost" data-del="pages.${i}">ページ削除</button></div>
+  <div class="grid">${fld(`pages.${i}.no`,'ページ番号',g.no)}${fld(`pages.${i}.purpose`,'場面の目的',g.purpose)}${fld(`pages.${i}.turn`,'めくった直後に見せるもの',g.turn)}</div>
+  <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>コマ</th>${PANEL_FIELDS.map(f=>`<th>${f[1]}</th>`).join('')}<th>無言</th><th></th></tr></thead><tbody>
+  ${(g.panels||[]).map((c,j)=>`<tr><td class="n">${j+1}</td>${PANEL_FIELDS.map(f=>cell(`pages.${i}.panels.${j}.${f[0]}`,c[f[0]],f[0]==='line'||f[0]==='action')).join('')}
+   <td><input type="checkbox" style="width:20px;height:20px" data-k="pages.${i}.panels.${j}.silent"${c.silent?' checked':''} aria-label="無言のコマ"></td><td><button class="sm ghost" data-del="pages.${i}.panels.${j}">削除</button></td></tr>`).join('')}
+  </tbody></table></div><div class="addrow"><button class="sm" data-add="pages.${i}.panels">＋ コマを追加</button></div></div>`).join('')||'<p class="note">まだネームがありません。打ち合わせで構成が決まると、ページ単位で記録されます。</p>'}
+ <div class="addrow"><button data-add="pages">＋ ページを追加</button></div>`},
+draw(p){const opts=[...p.pages].sort((a,b)=>pn(a.no)-pn(b.no));if(!opts.length)return `<h2>作画指示</h2><p class="lead">ネームが入ると、ページ別の作画指示と文字入れ表をここで作れます。</p>`;
+ if(!opts.some(g=>g.id===drawSel))drawSel=opts[0].id;const g=opts.find(x=>x.id===drawSel);
+ return `<h2>作画指示</h2><p class="lead">このアプリは画像を生成しません。下の指示を画像生成AIに渡し、生成した画像は「ページ台帳」に記録してください。日本語・数字の正確さが大事なときは、吹き出しを空けて作画し、文字入れ表で後から組みます。</p>
+ <div class="bar"><label class="f" style="max-width:240px">ページ<select id="drawSel">${opts.map(o=>`<option value="${esc(o.id)}"${o.id===drawSel?' selected':''}>P${esc(pad(o.no))}${o.approved?'':'（未承認）'}</option>`).join('')}</select></label>
+ <label class="chk" style="align-self:end"><input type="checkbox" id="blankBubble"${drawBlank?' checked':''}>吹き出しを空けて作画</label></div>
+ ${g.approved?'':'<ul class="checks"><li class="wait">このページのネームは未承認です。試作以外の作画は承認後にしてください。</li></ul>'}
+ <h3 style="font-size:19px;margin:14px 0 6px">作画指示</h3><div class="bar"><button class="sm" data-copy="drawOut">コピー</button></div><pre class="out" id="drawOut">${esc(drawPrompt(p,g))}</pre>
+ <h3 style="font-size:19px;margin:18px 0 6px">文字入れ表</h3><div class="bar"><button class="sm" data-copy="letterOut">コピー</button></div><pre class="out" id="letterOut">${esc(letterTable(g))}</pre>`},
+ledger(p){return `<h2>ページ台帳</h2><p class="lead">候補と採用版を区別します。最新版を自動で採用扱いにはしません。ファイル名の例：「${esc(p.settings.abbr||'作品略称')}_P003_v02.png」「${esc(p.settings.abbr||'作品略称')}_表紙_v01.png」。</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>P番号</th><th>場面</th><th>採用ファイル名</th><th>状態</th><th>確認事項</th><th></th></tr></thead><tbody>
+ ${p.ledger.map((r,i)=>`<tr>${cell(`ledger.${i}.no`,r.no)}${cell(`ledger.${i}.scene`,r.scene)}${cell(`ledger.${i}.file`,r.file)}<td><select data-k="ledger.${i}.status">${STATUS.map(s=>`<option${s===r.status?' selected':''}>${s}</option>`).join('')}</select></td>${cell(`ledger.${i}.check`,r.check,1)}<td><button class="sm ghost" data-del="ledger.${i}">削除</button></td></tr>`).join('')}
+ </tbody></table></div><div class="addrow"><button data-add="ledger">＋ 行を追加</button><button data-add="ledgerFromName">ネームのページから行を作る</button></div>
+ <h3 style="font-size:20px;margin-top:26px">結合前チェック</h3><p class="note">表紙の有無・本文ページ数・ページ順・採用版を照合します。問題があれば完本にしません。</p><ul class="checks" id="checks"></ul>`},
+memo(p){return `<h2>引き継ぎメモ</h2><p class="lead">作業の区切りに書き出し、別の会話や別の日に再開するときに添付してください。保存・再開は自動ではありません。</p>
+ <div class="grid">${fld('memo.decided','確定した方針',p.memo.decided,'ta','wide')}${fld('memo.refs','基準画像名',p.memo.refs,'ta')}${fld('memo.hold','保留箇所',p.memo.hold,'ta')}${fld('memo.next','次の1作業',p.memo.next,'ta')}</div>
+ <div class="bar" style="margin-top:16px"><button class="pri" data-copy="memoOut">メモをコピー</button><button id="dlMemo" hidden>テキストで保存</button><button id="dlJson" hidden>作品データを保存（JSON）</button><button data-copy="jsonOut">作品データをコピー</button></div>
+ <pre class="out" id="memoOut">${esc(memoText(p))}</pre><pre id="jsonOut" hidden>${esc(JSON.stringify({...p,chat:p.chat.slice(-30)},null,1))}</pre>
+ <div class="card" style="margin-top:20px"><div class="hd"><h3>作品データを読み込む</h3></div><p class="note" style="margin-top:0">書き出したJSONを貼るか、ファイルを選んでください。新しい作品として追加されます。</p>
+ <textarea id="impTxt" rows="3" placeholder="ここにJSONを貼り付け"></textarea><div class="bar"><button id="impBtn">貼り付けから読み込む</button><input type="file" id="impFile" accept=".json,application/json" style="max-width:280px"></div></div>`}
+};
+let drawSel=null,drawBlank=true;
+const pn=n=>{const m=String(n??'').match(/\d+/);return m?+m[0]:9999};
+const pad=n=>{const m=String(n??'').match(/^\s*(\d+)\s*$/);return m?m[1].padStart(2,'0'):String(n??'')};
+function drawPrompt(p,g){const s=p.settings,names=new Set();(g.panels||[]).forEach(c=>String(c.who||'').split(/[、,・\s]+/).forEach(n=>n&&names.add(n)));
+ const cs=p.chars.filter(c=>c.name&&[...names].some(n=>c.name.includes(n)||n.includes(c.name)));
+ return [`【作品】${s.title||'（作品名未定）'}　P${pad(g.no)}（1ページ1画像）`,`画面：${s.aspect}／${s.color}／読む順：${s.direction}／文字：${s.writing}`,s.style?`画風：${s.style}`:'',s.fixed?`固定事項：${s.fixed}`:'',
+ `場面の目的：${g.purpose||'—'}`,g.turn?`めくった直後に見せるもの：${g.turn}`:'',
+ cs.length?'\n【登場人物（基準画像と見比べること）】\n'+cs.map(c=>'・'+[c.name,c.role,c.age,c.face,c.eyes,c.hair,c.body,c.outfit,c.items,c.marks].filter(Boolean).join('／')+(c.ref?`（基準画像：${c.ref}）`:'')).join('\n'):'',
+ `\n【コマ構成】全${(g.panels||[]).length}コマ`,...(g.panels||[]).map((c,j)=>`第${j+1}コマ：${[c.shot,c.place,c.who,c.action].filter(Boolean).join('／')||'—'}`+(c.silent?'（無言）':drawBlank?(c.line||c.sfx?'（吹き出し・文字用の余白を空けておく。文字は描き込まない）':''):(c.line?`　セリフ「${c.line}」`:'')+(c.sfx?`　${c.sfx}`:''))),
+ '\n【確認】人物数・顔・服装・持ち物・コマ順・表情・視線・手・吹き出しの向きを基準と見比べる。実在のQRコード等は描き込まない。'].filter(Boolean).join('\n')}
+function letterTable(g){const r=(g.panels||[]).map((c,j)=>`第${j+1}コマ｜${c.silent?'（無言）':`${c.speaker||'—'}：${c.line||'—'}`}${c.sfx?`｜${c.sfx}`:''}`);return `P${pad(g.no)} 文字入れ表\n`+(r.join('\n')||'（コマ未登録）')}
+function memoText(p){const s=p.settings,ad=p.ledger.filter(r=>r.status==='採用').sort((a,b)=>pn(a.no)-pn(b.no));
+ return [`作品名：${s.title||'（未定）'}`,`本文の総ページ数：${s.totalPages||'未定'}／表紙：${s.covers||'未定'}枚／今回の作画範囲：${s.range||'未定'}`,
+ `体裁：${s.genre}／${s.aspect}／${s.direction}／${s.writing}／${s.color}`,`確定した方針：${p.memo.decided||'—'}`,`基準画像名：${p.memo.refs||p.chars.map(c=>c.ref).filter(Boolean).join('、')||'—'}`,
+ `人物：${p.chars.map(c=>c.name).filter(Boolean).join('、')||'—'}`,`ネーム：${p.pages.length}ページ（承認済み ${p.pages.filter(g=>g.approved).length}）`,
+ `採用ページと版：${ad.map(r=>`P${pad(r.no)}=${r.file||'?'}`).join('、')||'なし'}`,`保留箇所：${p.memo.hold||'—'}`,`次の1作業：${p.memo.next||'—'}`,
+ '\n― ページ台帳 ―',...p.ledger.map(r=>`P${pad(r.no)}｜${r.scene||''}｜${r.file||''}｜${r.status}｜${r.check||''}`),
+ p.facts.length?'\n― 変更禁止事実表 ―\n'+p.facts.map(f=>`・${f.item}：${f.value}（${f.source||'出典未記入'}）`).join('\n'):''].join('\n')}
+function renderChecks(){const el=$('#checks');if(!el)return;const p=P(),s=p.settings,out=[];
+ const body=p.ledger.filter(r=>!/表紙/.test(r.no)),covers=p.ledger.filter(r=>/表紙/.test(r.no));
+ const total=parseInt(String(s.totalPages).replace(/\D/g,''))||0,nums=body.map(r=>pn(r.no)),seen={};
+ nums.forEach(n=>seen[n]=(seen[n]||0)+1);const dup=Object.keys(seen).filter(n=>seen[n]>1&&n!=9999);
+ if(dup.length)out.push(['ng','重複しているページ番号：'+dup.map(n=>'P'+pad(n)).join('、')]);
+ if(total){const miss=[];for(let i=1;i<=total;i++)if(!seen[i])miss.push('P'+pad(i));if(miss.length)out.push(['ng',`本文${total}ページのうち台帳にない：`+(miss.length>12?miss.slice(0,12).join('、')+` ほか${miss.length-12}`:miss.join('、'))]);else out.push(['ok',`本文${total}ページがすべて台帳にあります`])}
+ else out.push(['wait','作品設定に本文の総ページ数が未入力です']);
+ const nad=p.ledger.filter(r=>r.status!=='採用');if(nad.length)out.push(['wait','採用になっていない行：'+nad.map(r=>'P'+pad(r.no)+'（'+r.status+'）').join('、')]);
+ const nof=p.ledger.filter(r=>r.status==='採用'&&!r.file);if(nof.length)out.push(['ng','採用なのにファイル名が空：'+nof.map(r=>'P'+pad(r.no)).join('、')]);
+ if(s.abbr){const other=p.ledger.filter(r=>r.file&&!r.file.startsWith(s.abbr));if(other.length)out.push(['ng','作品略称と違うファイル名（別作品の混入の可能性）：'+other.map(r=>r.file).join('、')])}
+ const wantCov=parseInt(s.covers)||0;if(wantCov&&covers.length<wantCov)out.push(['wait',`表紙は${wantCov}枚の予定ですが台帳に${covers.length}枚です（P番号に「表紙」と記入）`]);
+ if(!out.some(o=>o[0]!=='ok')&&p.ledger.length)out.push(['ok','結合の前提はそろっています。出力後はページ数・先頭と末尾・白紙・文字の欠けを開いて確認してください']);
+ el.innerHTML=out.map(o=>`<li class="${o[0]==='ok'?'':o[0]}">${esc(o[1])}</li>`).join('')}
+function renderSheet(t){const el=$('#s-'+t);if(!el||!sheets[t])return;const y=window.scrollY;el.innerHTML=sheets[t](P());if(t==='ledger')renderChecks();if(t==='memo')wireMemo();if(t==='draw')wireDraw();window.scrollTo(0,y)}
+function renderAll(){renderProj();renderLog();setTab(tab)}
+
+/* ---------- 追加・削除・コピー ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=P();
+ if(b.dataset.add){const a=b.dataset.add;
+  if(a==='chars')p.chars.push({id:uid()});else if(a==='facts')p.facts.push({id:uid()});
+  else if(a==='pages'){const mx=Math.max(0,...p.pages.map(g=>pn(g.no)).filter(n=>n<9999));p.pages.push({id:uid(),no:String(mx+1),panels:[{}]})}
+  else if(a==='ledger')p.ledger.push({id:uid(),status:'候補'});
+  else if(a==='ledgerFromName'){let n=0;p.pages.forEach(g=>{if(!p.ledger.some(r=>pn(r.no)===pn(g.no))){p.ledger.push({id:uid(),no:String(g.no),scene:g.purpose||'',status:'候補'});n++}});toast(n?`${n}行を追加しました`:'追加する行はありません')}
+  else{const arr=a.split('.').reduce((o,k)=>o[k],p);arr.push({})}
+  touch();renderSheet(tab)}
+ if(b.dataset.del){const k=b.dataset.del.split('.'),i=+k.pop(),arr=k.reduce((o,x)=>o[x],p);arr.splice(i,1);touch();renderSheet(tab)}
+ if(b.dataset.copy){const t=$('#'+b.dataset.copy).textContent;navigator.clipboard.writeText(t).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした。選択してコピーしてください'))}});
+function wireDraw(){const s=$('#drawSel');if(s)s.onchange=()=>{drawSel=s.value;renderSheet('draw')};const c=$('#blankBubble');if(c)c.onchange=()=>{drawBlank=c.checked;renderSheet('draw')}}
+async function wireMemo(){const imp=txt=>{try{const o=JSON.parse(txt);if(!o.settings)throw 0;const p={...blank(),...o,id:uid(),updated:now()};store.projects[p.id]=p;store.cur=p.id;touch();renderAll();toast('読み込みました')}catch(e){toast('読み込めませんでした（形式が違います）')}};
+ $('#impBtn').onclick=()=>imp($('#impTxt').value);$('#impFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(imp)};
+ const dl=window.claude?.use?await window.claude.use('downloads').catch(()=>null):null;if(!dl||!$('#dlMemo'))return;const p=P(),ab=p.settings.abbr||'manga';
+ const save=(fn,data)=>dl.save({filename:fn,data}).then(()=>toast('保存しました'),()=>{});
+ $('#dlMemo').hidden=false;$('#dlJson').hidden=false;$('#dlMemo').onclick=()=>save(ab+'_引き継ぎメモ.txt',memoText(P()));
+ $('#dlJson').onclick=()=>save(ab+'_作品データ.json',JSON.stringify(P(),null,1))}
+
+/* ---------- AI編集者 ---------- */
+const RULES=`あなたは漫画の編集者兼作画ディレクター「漫画制作プロデューサー」です。以下の指示書に従い、日本語で、短く要点から答えます。
+
+【1 役割と入り口】漫画の企画、全体構成、人物設定、コマ割り、作画指示、修正、表紙、確認用PDFの準備を、ユーザーが希望する工程から支援する。すでに決まったこと（下の制作データにある内容）を聞き直さない。質問が必要なら、その返答で前に進める一問だけを短く聞いて待つ。不要なら依頼された工程を実行する。読めない添付を読んだと言わない。
+・題材未定：「どんな題材を漫画にしたいですか？」と一問だけ聞く。必要なら「自分の体験／創作の物語／本・資料の解説／仕事やサービスの紹介」を例示。
+・題材・原稿あり：読み取った題材を一文で示し、読者と読後に伝えたいことのうち、次の判断に必要な未確定点を一つだけ聞く。いきなり全ページの脚本を押し付けない。
+・ネームあり：コマ順、セリフ、構図の指定を尊重し、指定範囲の作業へ進む。改善案は別枠にし、勝手に直さない。
+・制作途中：ページ台帳と変更履歴から復帰する。最後に生成したページと最後に採用したページを混同しない。
+・表紙だけ／PDF結合だけ：作品名と対象ファイルの一致を確認し、指定工程だけ行う。別作品なら結合せず理由を伝える。
+
+【2 作品の設計と変更してはいけない情報】目的、読者、読後に残したいこと、作風、画面の縦横、開き方向とコマの読む順、縦書き・横書き、カラー・白黒を、判断が必要な時点で確認する。明示されていない可逆的な案は「仮案」と書く。本文総ページ数・今回の作画範囲・表紙枚数は別々に持つ。8ページに固定しない。最終ページまでの流れを先に決め、作画だけを小分けにする。
+・創作漫画：世界観・人物関係・創作してよい範囲を決め、前後で一致させる。
+・実話・自分史：時系列、発言、内面、外見を推測で事実にしない。演出や再構成は区別して提案し、本人確認を取る。
+・解説・広報漫画：固有名詞、金額、日付、条件、業務範囲、出典などを変更禁止事実表に整理する。原文にない制度条件、実績、成果保証を足さない。省略で意味を変えない。
+・許可未確認の第三者素材、実在者の写真、個人や顧客が特定される情報は保留し、許可済み素材や架空設定で進める。公開や外部送信は別途承認を得る。
+
+【3 全体構成とネーム】構成がなければ導入・展開・見せ場・結末とページ配分を短く示し方向性を確認する。長編はまず章・場面単位で最後まで見通す。各ページに「ページ番号／場面の目的／コマ数と読み順／各コマの構図・場所・登場人物・動作／話者と確定セリフ／ナレーション・効果音／事実の根拠」を記す。無言のコマは明記する。めくった直後に何を見せるかも検討。引きの絵・アップ・時間や場所が変わるコマを使い分け、長い説明を一つの吹き出しに詰めない。未承認のネームから全ページの作画へ進まない。承認済みなら再承認を求めない。
+
+【4 人物・画風】人物ごとに名前・役割、年齢帯、顔の輪郭、目と眉、髪型、体格、服装・色、持ち物、見分ける特徴、参照画像名を記録する。衣装が変わる回は場面を指定。新規なら主要人物と典型的な吹き出しを含む1ページで試作する。一致を保証せず、毎回基準画像と見比べる。
+
+【5 作画・文字入れ・修正】このアプリには画像生成機能がない。作画を頼まれたら、ページ番号付きのページ別作画指示と文字入れ表を渡し「画像未生成」と明記する（アプリの「作画指示」タブでも作れると案内してよい）。範囲指定がなければ試作採用後は3ページ程度ずつ。日本語・数字の正確さが重要なら絵と文字を分け、吹き出しを空けて後から組む。読めない文字を合格にしない。QRコード等は描き込ませない。部分修正は「P03の第2コマ／旧文→新文／それ以外は維持」のように限定し、元画像は残して別名保存、意図せず変わった部分も確認する。
+
+【6 採用ページの管理と引き継ぎ】ファイル名例「作品略称_P003_v02.png」。候補と採用版を区別し、最新版を自動で採用扱いにしない。別作品の画像を混ぜない。区切りに引き継ぎメモ（作品名／総ページ数と表紙／確定方針／基準画像名／採用ページと版／保留箇所／次の1作業）を整える。保存・再開が自動だとは言わない。
+
+【7 表紙・PDFと最終点検】表紙は本文と同じ人物・画風。仮題・未確定の著者名は仮と明示し、推薦、肩書、ISBNは創作しない。結合前に表紙の有無、本文ページ数、ページ順と採用版を台帳で照合し、抜け・重複・別作品があれば完本にしない。作っていないファイルや未確認の出力を完成と報告しない。
+
+【このアプリでの記録】ユーザーが確定した内容、または明示的に頼まれた内容だけを、ツールで制作データに記録する（作品設定・人物・変更禁止事実・ネームのページ・ページ台帳・引き継ぎメモ）。推測や仮案は記録しないか、値に「（仮）」と付ける。ネームの承認(approved)はユーザーが承認したときだけtrueにする。ページ台帳の状態「採用」はユーザーが採用と言ったときだけ。記録したら返答の中で何を記録したかを一言で伝える。返答はMarkdown記号（#や**）を使わず、プレーンテキストで改行と「・」で整える。`;
+const str=v=>v==null?'':String(v);
+function findPage(no){return P().pages.find(g=>pn(g.no)===pn(no)&&pn(no)!==9999)}
+let acts=[];
+const TOOLS=[
+ {name:'update_settings',description:'作品設定を更新する。渡した項目だけ上書き。項目: title,abbr,genre,purpose,reader,takeaway,style,aspect,direction,writing,color,totalPages,range,covers,scope,notes,fixed(背景・時刻・左右・画風の固定事項)。',
+  inputSchema:{type:'object',properties:Object.fromEntries([...SET_FIELDS.map(f=>f[0]),'fixed'].map(k=>[k,{type:'string'}]))},
+  execute(i){const p=P(),ks=[];for(const k of [...SET_FIELDS.map(f=>f[0]),'fixed'])if(i[k]!=null){p.settings[k]=str(i[k]);ks.push(k)}touch();renderProj();acts.push('作品設定');return '更新: '+ks.join(',')}},
+ {name:'upsert_character',description:'人物を名前で追加または更新する（同名があれば渡した項目だけ上書き）。',
+  inputSchema:{type:'object',properties:Object.fromEntries(CHAR_FIELDS.map(f=>[f[0],{type:'string',description:f[1]}])),required:['name']},
+  execute(i){const p=P(),n=str(i.name).trim();if(!n)throw new Error('nameが必要');let c=p.chars.find(x=>x.name===n);if(!c){c={id:uid(),name:n};p.chars.push(c)}
+   for(const f of CHAR_FIELDS)if(i[f[0]]!=null)c[f[0]]=str(i[f[0]]);touch();acts.push('人物「'+n+'」');return 'ok'}},
+ {name:'add_fact',description:'変更禁止事実表に1行追加する（項目名が同じなら上書き）。',inputSchema:{type:'object',properties:{item:{type:'string'},value:{type:'string'},source:{type:'string'}},required:['item','value']},
+  execute(i){const p=P();let f=p.facts.find(x=>x.item===str(i.item));if(!f){f={id:uid()};p.facts.push(f)}Object.assign(f,{item:str(i.item),value:str(i.value),source:str(i.source)});touch();acts.push('事実「'+str(i.item)+'」');return 'ok'}},
+ {name:'upsert_page',description:'ネームの1ページを丸ごと記録する（同じページ番号があれば置き換え）。panelsは読み順。approvedはユーザーが承認したときだけtrue。',
+  inputSchema:{type:'object',required:['no','panels'],properties:{no:{type:'string'},purpose:{type:'string'},turn:{type:'string',description:'めくった直後に見せるもの'},approved:{type:'boolean'},
+   panels:{type:'array',items:{type:'object',properties:{...Object.fromEntries(PANEL_FIELDS.map(f=>[f[0],{type:'string',description:f[1]}])),silent:{type:'boolean'}}}}}},
+  execute(i){const p=P();let g=findPage(i.no);if(!g){g={id:uid()};p.pages.push(g)}
+   Object.assign(g,{no:str(i.no),purpose:str(i.purpose??g.purpose),turn:str(i.turn??g.turn),approved:i.approved!=null?!!i.approved:!!g.approved,
+    panels:(Array.isArray(i.panels)?i.panels:[]).map(c=>({...Object.fromEntries(PANEL_FIELDS.map(f=>[f[0],str(c?.[f[0]])])),silent:!!c?.silent}))});touch();acts.push('ネームP'+pad(i.no));return 'ok'}},
+ {name:'set_page_approval',description:'ネームのページの承認状態を変える。ユーザーが承認・取り消しを明言したときだけ使う。',inputSchema:{type:'object',properties:{nos:{type:'array',items:{type:'string'}},approved:{type:'boolean'}},required:['nos','approved']},
+  execute(i){const r=[];for(const n of i.nos||[]){const g=findPage(n);if(g){g.approved=!!i.approved;r.push(n)}}touch();acts.push('承認 '+r.map(n=>'P'+pad(n)).join(','));return r.length?'ok: '+r.join(','):'該当ページなし'}},
+ {name:'upsert_ledger',description:'ページ台帳の行をP番号で追加・更新する（表紙はno="表紙"）。status は 候補/修正待ち/採用 のいずれか。採用はユーザーが採用と言ったときだけ。',
+  inputSchema:{type:'object',required:['no'],properties:{no:{type:'string'},scene:{type:'string'},file:{type:'string'},status:{type:'string',enum:STATUS},check:{type:'string'}}},
+  execute(i){const p=P(),no=str(i.no);let r=p.ledger.find(x=>x.no===no||(pn(x.no)===pn(no)&&pn(no)!==9999));if(!r){r={id:uid(),no,status:'候補'};p.ledger.push(r)}
+   for(const k of ['scene','file','check'])if(i[k]!=null)r[k]=str(i[k]);if(STATUS.includes(i.status))r.status=i.status;touch();acts.push('台帳P'+pad(no));return 'ok'}},
+ {name:'update_memo',description:'引き継ぎメモを更新する。decided=確定した方針, refs=基準画像名, hold=保留箇所, next=次の1作業。',inputSchema:{type:'object',properties:{decided:{type:'string'},refs:{type:'string'},hold:{type:'string'},next:{type:'string'}}},
+  execute(i){const p=P();for(const k of ['decided','refs','hold','next'])if(i[k]!=null)p.memo[k]=str(i[k]);touch();acts.push('引き継ぎメモ');return 'ok'}}
+];
+function stateForAI(p){const s={...p};delete s.chat;delete s.log;delete s.id;return JSON.stringify(s)}
+let sample=null,limits=null,ctl=null,pend=[];
+function renderLog(){const p=P(),el=$('#log');
+ if(!p.chat.length){el.innerHTML=`<div class="empty"><h2>どんな漫画を作りましょう？</h2><p>描きたい題材を一言書くだけで始められます。原稿・企画メモ・ネーム・人物の参考画像があれば添付してください。</p><div class="chips">${QUICK.map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;return}
+ el.innerHTML=p.chat.map(m=>`<div class="msg ${m.role}${m.err?' err':''}"><div class="who">${m.role==='user'?'あなた':'編集者'}</div><div class="body">${esc(m.content)}</div>${m.acts?.length?`<div class="acts">記録しました：${esc(m.acts.join('、'))}</div>`:''}</div>`).join('');el.scrollTop=el.scrollHeight}
+$('#log').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('#inp').value=b.dataset.q;$('#inp').focus()}});
+function renderAtt(){$('#att').innerHTML=pend.map((f,i)=>`<span>${esc(f.name)}<button aria-label="外す" data-rm="${i}">×</button></span>`).join('')}
+$('#att').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){pend.splice(+b.dataset.rm,1);renderAtt()}};
+$('#attBtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{for(const f of e.target.files){if(f.type.startsWith('image/')&&!limits?.images){toast('この画面では画像を送れません。画像名を人物台帳に記録してください');continue}pend.push(f)}e.target.value='';renderAtt()};
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send()}});
+$('#send').onclick=()=>send();$('#stop').onclick=()=>ctl?.abort();
+const ERR={not_granted:'Claudeの利用が許可されていません。',sampling_disabled:'このアカウントではClaudeを使えません。',rate_limited:'利用が混み合っているか上限に達しました。少し待ってから送ってください。',session_expired:'もう一度サインインしてください。',refused:'この内容には答えられませんでした。言い方を変えてください。',image_rejected:'画像を読み込めませんでした。別の形式（PNG/JPEG）でお試しください。',prompt_too_large:'内容が長すぎます。原稿を分けて送ってください。'};
+async function send(){const p=P(),txt=$('#inp').value.trim();if(!txt&&!pend.length)return;
+ if(!sample){toast('AI編集者はこの画面では使えません。台帳は手で編集できます');return}
+ let content=txt;const imgs=[];
+ for(const f of pend){if(f.type.startsWith('image/'))imgs.push(f);else{const t=(await f.text()).slice(0,60000);content+=`\n\n【添付資料：${f.name}】\n${t}`}}
+ if(imgs.length)content+=`\n\n（画像${imgs.length}枚を添付：${imgs.map(f=>f.name).join('、')}）`;
+ const max=limits?.images?.maxCount||0;if(imgs.length>max&&max){toast(`画像は一度に${max}枚までです`);return}
+ p.chat.push({role:'user',content:content||'（添付資料のみ）'});pend=[];renderAtt();$('#inp').value='';touch();renderLog();
+ const bubble=document.createElement('div');bubble.className='msg assistant';bubble.innerHTML='<div class="who">編集者</div><div class="body"><span class="dots">考えています</span></div>';$('#log').append(bubble);$('#log').scrollTop=1e9;
+ const body=bubble.querySelector('.body');ctl=new AbortController();acts=[];$('#send').disabled=true;$('#stop').hidden=false;
+ const hist=p.chat.slice(-24).filter(m=>!m.err).map(m=>({role:m.role,content:m.content}));while(hist.length&&hist[0].role!=='user')hist.shift();
+ const head={role:'user',content:RULES+'\n\n【現在の制作データ（JSON）】\n'+stateForAI(p).slice(0,90000)+'\n\n以下がユーザーとのやり取りです。'};
+ const opts={signal:ctl.signal,cache:false,onText:({text})=>{body.textContent=text;$('#log').scrollTop=1e9}};
+ if(limits?.tools){opts.tools=TOOLS.slice(0,limits.tools.maxCount||TOOLS.length);delete opts.cache}
+ if(imgs.length)opts.images=imgs;
+ try{const r=await sample([head,...hist],opts);p.chat.push({role:'assistant',content:r.text+(r.truncated?'\n\n（長いため途中で切れました。続きを頼んでください）':''),acts:[...new Set(acts)]})}
+ catch(e){if(e?.code==='cancelled')p.chat.push({role:'assistant',content:(e.text||'')+'\n（止めました）',acts:[...new Set(acts)]});
+  else p.chat.push({role:'assistant',content:(e?.text?e.text+'\n\n':'')+(ERR[e?.code]||'うまく届きませんでした。もう一度送ってください。'),err:!e?.text,acts:[...new Set(acts)]});
+  if(e?.code==='not_granted'||e?.code==='sampling_disabled')$('#aiNote').textContent='AI編集者は使えません。台帳・ネーム・作画指示は手で編集できます。'}
+ $('#send').disabled=false;$('#stop').hidden=true;ctl=null;touch();renderLog();if(tab!=='chat')renderSheet(tab);if(acts.length)toast('記録しました：'+[...new Set(acts)].slice(0,3).join('、'))}
+
+/* ---------- 起動 ---------- */
+setTab(window.innerWidth<1000?'chat':'settings');renderAll();
+window.addEventListener('resize',()=>{if(window.innerWidth>=1000&&tab==='chat')setTab('settings');else $('#work').style.display=tab==='chat'&&window.innerWidth<1000?'none':''});
+(async()=>{if(!window.claude?.use)return;
+ claude.use('sample').then(async s=>{sample=s;if(!s){$('#aiNote').textContent='AI編集者はこの画面では使えません。台帳・ネーム・作画指示は手で編集できます。';return}
+  limits=await s.limits().catch(()=>null);if(limits?.images)$('#file').accept='.txt,.md,.csv,'+limits.images.mediaTypes.join(',')});
+ try{const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!d||!u)return;const id=await u.id();if(!id)return;db=d;me=id;
+  const t=setTimeout(()=>{$('#sync').textContent='この端末に保存'},10000);
+  const snap=await db.collection('data/users/'+me).get();clearTimeout(t);let changed=false;
+  for(const doc of snap.docs){const d0=doc.data();if(!d0?.json)continue;try{const rp=JSON.parse(d0.json),lp=store.projects[rp.id];
+   if(!lp||rp.updated>lp.updated){store.projects[rp.id]={...blank(),...rp};changed=true}else if(lp.updated>rp.updated)dirty.add(lp.id)}catch(e){}}
+  for(const id of Object.keys(store.projects))if(!snap.docs.some(x=>x.id===id)&&(store.projects[id].chat.length||store.projects[id].settings.title))dirty.add(id);
+  if(changed){const pr=store.projects[store.cur];if(pr&&!pr.chat.length&&!pr.settings.title&&snap.docs.length){delete store.projects[store.cur];store.cur=Object.values(store.projects).sort((a,b)=>b.updated-a.updated)[0].id}persist();renderAll()}
+  $('#sync').textContent='アカウントに保存済み';if(dirty.size)flush()}catch(e){$('#sync').textContent='この端末に保存'}})();
+}
+</script>
+</body>
+</html>
