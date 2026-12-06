@@ -417,8 +417,9 @@ async function send(){const p=P(),txt=$('#inp').value.trim();if(!txt&&!pend.leng
 /* ---------- 起動 ---------- */
 setTab(window.innerWidth<1000?'chat':'settings');renderAll();
 window.addEventListener('resize',()=>{if(window.innerWidth>=1000&&tab==='chat')setTab('settings');else $('#work').style.display=tab==='chat'&&window.innerWidth<1000?'none':''});
-(async()=>{if(!window.claude?.use)return;
- claude.use('sample').then(async s=>{sample=s;if(!s){$('#aiNote').textContent='AI編集者はこの画面では使えません。台帳・ネーム・作画指示は手で編集できます。';return}
+const noAI=()=>{$('#aiNote').textContent='この公開版ではAI編集者は使えません。作品設定・人物・ネーム・作画指示・台帳・引き継ぎは手で編集でき、このブラウザに保存されます。';$('#send').disabled=true;$('#attBtn').disabled=true;$('#inp').placeholder='AI編集者はclaude.ai版でのみ使えます'};
+(async()=>{if(!window.claude?.use){noAI();return}
+ claude.use('sample').then(async s=>{sample=s;if(!s){noAI();return}
   limits=await s.limits().catch(()=>null);if(limits?.images)$('#file').accept='.txt,.md,.csv,'+limits.images.mediaTypes.join(',')});
  try{const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!d||!u)return;const id=await u.id();if(!id)return;db=d;me=id;
   const t=setTimeout(()=>{$('#sync').textContent='この端末に保存'},10000);
